@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased
+
+Consistency and statistics fixes found while drafting a short paper. No
+result changed; descriptions now match the data.
+
+- `router/paired_tests.py`: paired exact McNemar tests on Eval-1000 from
+  committed files (`router/paired_tests_results.{json,md}`). Router v0 vs the
+  word-count rule 54 / 25 (p = 0.0015); router v1 72 / 37 (p = 0.001); v1
+  cascade 82 / 21 (p = 1.1e-9). README and FINDINGS no longer argue from
+  overlapping intervals.
+- `router/threshold_selection.py`: the word-count threshold chosen without
+  Eval-1000 (seed + dev, or CV over them) is also 8, so 89.7% stands; the
+  0.65 deferral threshold predates both eval sets, and nested CV shows test
+  tuning would add ≤0.7 points (not significant).
+- `router/cost_eval.py`: names the router it priced and adds a full-cascade
+  row (v1: 49.2% of always-Gemini). FINDINGS §7a now matches
+  `router/cost_results_1000.json` (it showed v0's rows).
+- `paper/main.tex`: results are on 1,000 queries (Eval-1000), not 1,491;
+  Eval-1000 shares 7 queries with Eval-500 rather than being disjoint.
+- `scripts/make_anonymous_mirror.sh`: builds an anonymized copy of the repo
+  (no history, names, e-mails or repository URLs) for double-blind review.
+
 ## 2.0.0 — 2026-11-11
 
 The cascade now runs on Gemma 4 E4B (local, via Ollama) and Gemini, behind a
