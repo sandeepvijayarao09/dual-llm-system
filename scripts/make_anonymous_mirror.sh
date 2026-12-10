@@ -16,6 +16,8 @@
 #     URLs, and deletes README lines that only exist to credit people;
 #   - fails if any identifying pattern is still present afterwards.
 #
+# The script and its test are left out of the mirror (they name the patterns).
+#
 # It never touches the repository itself. The list of what was removed is
 # printed and saved next to the mirror as OUTPUT_DIR.report.txt (outside the
 # mirror, because the report itself names what it removed).
@@ -47,6 +49,7 @@ DROP_PREFIXES=(
   "paper/"                          # named preprint, its PDF, checklist, co-authored course report
   "presentation.html"               # course presentation with names on the title slide
   "scripts/make_anonymous_mirror.sh"  # this script names everything it removes
+  "tests/test_anonymous_mirror.py"    # its test, which names the same patterns
 )
 
 # Identifying patterns (Perl regexes, case-insensitive) and their replacements,
@@ -63,8 +66,10 @@ SUBST=(
   'Zichen\s+Qi'                                      'Anonymous'
   'Yalin\s+Sun'                                      'Anonymous'
   'Vijayarao'                                        'Anonymous'
+  'Zichen|Yalin'                                     'Anonymous'
   'Khoury\s+College(?:\s+of\s+Computer\s+Sciences)?' '[institution anonymized]'
   'Northeastern(?:\s+University)?'                   '[institution anonymized]'
+  'Khoury'                                           '[institution anonymized]'
   '\bsandeep\b'                                      'alice'
 )
 
@@ -131,7 +136,7 @@ done < <(find "$OUT" -type f -print0)
 
 log ""
 log "== Check =="
-leftover="$(LC_ALL=C grep -rEain "$CHECK" "$OUT" | grep -v -E 'github\.com/sponsors/' || true)"
+leftover="$(cd "$OUT" && LC_ALL=C grep -rEain "$CHECK" . | grep -v -E 'github\.com/sponsors/' || true)"
 if [[ -n "$leftover" ]]; then
   log "FAILED: identifying text remains:"
   printf '%s\n' "$leftover" | cut -c1-220 | tee -a "$REPORT"
