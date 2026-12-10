@@ -16,9 +16,14 @@ Assumptions (state them whenever you quote a number from this script):
     - tokens ≈ characters / 4 for prompts (no tokenizer dependency);
     - answer lengths are fixed (--small-out / --big-out) because the eval has
       no model outputs; the sensitivity table varies --big-out;
-    - a cascaded query keeps the ML router's decision. Offline we do not have
-      the LLM classifier's answer, so the "cascaded → big" row gives the bound
-      where the classifier sends every cascaded query to the Large LLM;
+    - the "ML decision" row: a cascaded query keeps the ML router's decision
+      (it pays for the classifier call but ignores its answer); the
+      "cascaded → big" row is the bound where the classifier sends every
+      cascaded query to the Large LLM; the "full cascade" row uses the cached
+      Gemma 4 E4B verdicts in data/classifier_verdicts_1000.jsonl
+      (router/live_cascade_eval.py --all), i.e. what the system would do;
+    - the router priced is ML_ROUTER_PATH (router v1 by default; v0 with
+      ML_ROUTER_PATH=router/models/router_v0.joblib);
     - misrouted queries are priced, not penalised: a big query answered by the
       Small LLM is cheaper and worse. Read cost next to accuracy.
 
@@ -47,9 +52,11 @@ CLASSIFIER_OUT = 60      # JSON verdict
 SUMMARY_OUT = 30         # one sentence
 PERSONALIZER_OUT = 60    # INTRO + CLOSING lines
 PROFILE_TOKENS = 150     # a preset profile serialised as JSON
+DEFAULT_ROUTER_PATH = "router/models/router_v1.joblib"   # config.py default
 WORD_RULE_MAX = 8        # FINDINGS.md §3: ≤8 words → small (same \w+ count as ablation)
 
 RESULTS_PATH = os.path.join(os.path.dirname(__file__), "cost_results_1000.json")
+VERDICTS_PATH = os.path.join(os.path.dirname(__file__), "..", "data", "classifier_verdicts_1000.jsonl")
 
 
 def tokens(text: str) -> int:
@@ -85,8 +92,11 @@ class CostModel:
         return self.big_route(q) if decision == "big" else self.small_route(q)
 
 
-def evaluate(cm: CostModel, cases, preds) -> list[dict]:
-    """One row per strategy: accuracy, Large-LLM share, cost per 1k queries."""
+def evaluate(cm: CostModel, cases, preds, verdicts: dict[str, str] | None = None) -> list[dict]:
+    """One row per strategy: accuracy, Large-LLM share, cost per 1k queries.
+
+    With `verdicts` (query -> the LLM classifier's final route), a last row
+    prices the full cascade as it would actually route."""
     n = len(cases)
     cascaded = [p.confidence < ML_ROUTER_CONFIDENCE_THRESHOLD for p in preds]
 
@@ -109,6 +119,10 @@ def evaluate(cm: CostModel, cases, preds) -> list[dict]:
             ["big" if c else d for d, c in zip(ml, cascaded)], classifier_cost),
         row("Oracle (ground-truth labels)", [gt for _, gt, _ in cases]),
     ]
+    if verdicts is not None:
+        rows.append(row("Full cascade (cached classifier verdicts)",
+                        [verdicts[q] if c else d for (q, _, _), d, c in zip(cases, ml, cascaded)],
+                        classifier_cost))
     base = rows[0]["cost_per_1k"]
     for r in rows:
         r["vs_always_large"] = r["cost_per_1k"] / base
@@ -134,10 +148,16 @@ def main() -> None:
     router = MLRouter.load(ML_ROUTER_PATH)
     preds = [router.predict(q) for q, _, _ in cases]
 
-    cm = CostModel(args.small_out, args.big_out, not args.no_profile, small, large)
-    rows = evaluate(cm, cases, preds)
+    verdicts = None
+    if os.path.exists(VERDICTS_PATH):
+        with open(VERDICTS_PATH, encoding="utf-8") as f:
+            verdicts = {r["query"]: r["final"] for r in map(json.loads, f)}
 
-    print(f"\nEstimated serving cost on Eval-1000 — {small} / {large}, "
+    cm = CostModel(args.small_out, args.big_out, not args.no_profile, small, large)
+    rows = evaluate(cm, cases, preds, verdicts)
+
+    print(f"\nEstimated serving cost on Eval-1000 — router {os.path.basename(ML_ROUTER_PATH)}, "
+          f"{small} / {large}, "
           f"list prices as of {PRICES_AS_OF}")
     print(f"Answer length: small {args.small_out} tok, big {args.big_out} tok; "
           f"personalizer {'on' if cm.with_profile else 'off'}\n")
@@ -156,10 +176,11 @@ def main() -> None:
         sensitivity[big_out] = share
         print(f"  big answer {big_out:>5} tok: {share:.1%}")
 
-    if (small, large) != (SMALL_MODEL, LARGE_MODEL):
-        return                                # ad-hoc pricing: don't touch the committed file
+    if (small, large) != (SMALL_MODEL, LARGE_MODEL) or ML_ROUTER_PATH != DEFAULT_ROUTER_PATH:
+        return                                # ad-hoc run: don't touch the committed file
     with open(RESULTS_PATH, "w", encoding="utf-8") as f:
-        json.dump({"prices_as_of": PRICES_AS_OF, "small_model": small,
+        json.dump({"prices_as_of": PRICES_AS_OF, "router": os.path.basename(ML_ROUTER_PATH),
+                   "small_model": small,
                    "large_model": large, "assumptions": vars(args),
                    "rows": rows, "cascade_share_by_big_out": sensitivity}, f, indent=2)
     print(f"\nSaved to {RESULTS_PATH}")

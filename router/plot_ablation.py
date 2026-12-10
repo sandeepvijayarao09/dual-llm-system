@@ -41,8 +41,8 @@ def main() -> None:
         f'<text x="24" y="30" font-size="17" font-weight="600" fill="{INK}">'
         "Routing accuracy on Eval-1000, with 95% bootstrap intervals</text>",
         f'<text x="24" y="50" font-size="12.5" fill="{MUTED}">'
-        "The full router beats a one-line word-count rule by 2.9 points, and the "
-        "intervals overlap.</text>",
+        "Router beats the \u22648-word rule by 2.9 points; paired: 54 fixes vs 25 breaks, "
+        "exact McNemar p = 0.0015.</text>",
         f'<text x="24" y="68" font-size="12.5" fill="{MUTED}">'
         "Word count and label correlate at r = 0.766 on this benchmark (FINDINGS.md).</text>",
     ]

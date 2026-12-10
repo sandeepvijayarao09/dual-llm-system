@@ -51,3 +51,13 @@ def test_jev_helpers_without_network(tmp_path):
     b = np.array([True, False, True, True])
     fixes, breaks, p = mcnemar(a, b)
     assert (fixes, breaks) == (2, 1) and 0 < p <= 1
+
+
+def test_full_cascade_row_follows_the_classifier_on_deferred_queries():
+    preds = [_pred("small", 0.5), _pred("big", 0.9)]       # "hi" is deferred
+    rows = evaluate(CostModel(150, 600), CASES, preds, verdicts={"hi": "big"})
+    full = rows[-1]
+    assert full["strategy"] == "Full cascade (cached classifier verdicts)"
+    assert full["large_share"] == 1.0 and full["accuracy"] == 0.5
+    # without verdicts the row is absent and the other rows keep their positions
+    assert len(evaluate(CostModel(150, 600), CASES, preds)) == len(rows) - 1
