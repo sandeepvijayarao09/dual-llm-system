@@ -1,0 +1,105 @@
+{
+  "n": 1000,
+  "eval_set": "eval_1000.jsonl",
+  "cascade_threshold": 0.65,
+  "word_rule": "<= 8 \\w+ tokens -> small",
+  "verdicts": "data/classifier_verdicts_1000.jsonl",
+  "accuracy": {
+    "word-count rule": 0.897,
+    "Gemma alone": 0.938,
+    "router v0 alone": 0.926,
+    "cascade v0 -> Gemma": 0.947,
+    "router v1 alone": 0.932,
+    "cascade v1 -> Gemma": 0.958
+  },
+  "comparisons": [
+    {
+      "a": "router v0 alone",
+      "b": "word-count rule",
+      "fixes": 54,
+      "breaks": 25,
+      "accuracy_a": 0.926,
+      "accuracy_b": 0.897,
+      "delta_pp": 2.9,
+      "p_exact_mcnemar": 0.001466071947342336,
+      "p_holm": 0.0043982158420270085
+    },
+    {
+      "a": "cascade v0 -> Gemma",
+      "b": "word-count rule",
+      "fixes": 70,
+      "breaks": 20,
+      "accuracy_a": 0.947,
+      "accuracy_b": 0.897,
+      "delta_pp": 5.0,
+      "p_exact_mcnemar": 1.136356508423801e-07,
+      "p_holm": 7.954495558966607e-07
+    },
+    {
+      "a": "router v1 alone",
+      "b": "word-count rule",
+      "fixes": 72,
+      "breaks": 37,
+      "accuracy_a": 0.932,
+      "accuracy_b": 0.897,
+      "delta_pp": 3.5,
+      "p_exact_mcnemar": 0.001032935621635677,
+      "p_holm": 0.004131742486542708
+    },
+    {
+      "a": "cascade v1 -> Gemma",
+      "b": "word-count rule",
+      "fixes": 82,
+      "breaks": 21,
+      "accuracy_a": 0.958,
+      "accuracy_b": 0.897,
+      "delta_pp": 6.1,
+      "p_exact_mcnemar": 1.0696750216702926e-09,
+      "p_holm": 8.557400173362341e-09
+    },
+    {
+      "a": "Gemma alone",
+      "b": "word-count rule",
+      "fixes": 83,
+      "breaks": 42,
+      "accuracy_a": 0.938,
+      "accuracy_b": 0.897,
+      "delta_pp": 4.1,
+      "p_exact_mcnemar": 0.0003098218683780197,
+      "p_holm": 0.0018589312102681183
+    },
+    {
+      "a": "router v1 alone",
+      "b": "router v0 alone",
+      "fixes": 19,
+      "breaks": 13,
+      "accuracy_a": 0.932,
+      "accuracy_b": 0.926,
+      "delta_pp": 0.6,
+      "p_exact_mcnemar": 0.37708558747544885,
+      "p_holm": 0.37708558747544885
+    },
+    {
+      "a": "cascade v1 -> Gemma",
+      "b": "cascade v0 -> Gemma",
+      "fixes": 12,
+      "breaks": 1,
+      "accuracy_a": 0.958,
+      "accuracy_b": 0.947,
+      "delta_pp": 1.1,
+      "p_exact_mcnemar": 0.00341796875,
+      "p_holm": 0.0068359375
+    },
+    {
+      "a": "cascade v1 -> Gemma",
+      "b": "Gemma alone",
+      "fixes": 25,
+      "breaks": 5,
+      "accuracy_a": 0.958,
+      "accuracy_b": 0.938,
+      "delta_pp": 2.0,
+      "p_exact_mcnemar": 0.00032491423189640045,
+      "p_holm": 0.0018589312102681183
+    }
+  ]
+}
