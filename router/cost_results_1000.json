@@ -1,5 +1,6 @@
 {
   "prices_as_of": "2026-10",
+  "router": "router_v1.joblib",
   "small_model": "gemma4:e4b",
   "large_model": "gemini-3.8-flash",
   "assumptions": {
@@ -51,6 +52,13 @@
       "large_share": 0.455,
       "cost_per_1k": 1.05318375,
       "vs_always_large": 0.4558519194217794
+    },
+    {
+      "strategy": "Full cascade (cached classifier verdicts)",
+      "accuracy": 0.958,
+      "large_share": 0.491,
+      "cost_per_1k": 1.1363017499999999,
+      "vs_always_large": 0.49182807252754024
     }
   ],
   "cascade_share_by_big_out": {
