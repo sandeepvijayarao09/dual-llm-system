@@ -54,8 +54,23 @@ Eval-1000, despite the paper naming compound questions as a strong predictor.
 | **Word-count rule (≤8 words → small)** | **89.7%** | [0.879, 0.915] | 46.8% |
 | CascadeRoute (full router) | **92.6%** | [0.909, 0.942] | 49.5% |
 
-The full system beats `len(query.split()) <= 8` by **2.9 pp**, with overlapping
-confidence intervals.
+The rule counts `\w+` tokens (`router/ablation.py`, `baseline_length`), not
+`query.split()` items; with `split()` it scores 89.4%.
+
+The full router beats the rule by **2.9 pp**. The two bootstrap intervals
+overlap, but that does not make them indistinguishable: both are scored on the
+same 1,000 queries, so the right test is paired. The router gets 54 queries
+right that the rule gets wrong and 25 the other way round (exact McNemar
+p = 0.0015; `python -m router.paired_tests`, results in
+`router/paired_tests_results.md`). So the router is significantly better than
+the rule, by a small margin, and almost all of its wins are where length is
+already informative (§4).
+
+The threshold (≤8) was picked as the best of 3–24 *on Eval-1000*, which flatters
+the baseline. Picked without Eval-1000 — on the 239 seed examples plus the
+438-query dev set, or by 10-fold CV over them — it is still 8, so 89.7% stands;
+seed alone would pick 7 (86.1%), dev alone 9 (89.2%)
+(`python -m router.threshold_selection`).
 
 ## 4. Root cause: the benchmark is length-confounded
 
@@ -128,19 +143,30 @@ big) because the eval has no model outputs.
 The system now defaults to Gemma 4 E4B (local, via Ollama) for the small role
 and every support call, and Gemini 3.8 Flash for the large role. Local calls
 have no per-token price, so only Gemini calls cost money (same assumptions as
-above; Gemini list prices as of 2026-10):
+above; Gemini list prices as of 2026-10). The table is
+`router/cost_results_1000.json`, produced by `python -m router.cost_eval` with
+the default router, **v1** (§9); the v0 column is the same script with
+`ML_ROUTER_PATH=router/models/router_v0.joblib`. (An earlier version of this
+table showed v0's numbers for the router rows next to a JSON file regenerated
+with v1; both are reproduced below.) The "full cascade" row prices what the
+system actually does: router decision where it is confident, the cached Gemma 4
+E4B verdict (`data/classifier_verdicts_1000.jsonl`) where it defers.
 
-| Strategy | Accuracy | Gemini share | $ / 1k queries | vs always Gemini |
-|---|---|---|---|---|
-| Always Gemini 3.8 Flash | 45.5% | 100.0% | 2.31 | 100.0% |
-| Always Gemma 4 E4B | 54.5% | 0.0% | 0.00 | 0.0% |
-| Word-count rule (≤8 words → small) | 89.7% | 46.8% | 1.08 | 46.9% |
-| CascadeRoute (ML decision) | 92.6% | 49.5% | 1.15 | 49.6% |
-| CascadeRoute, cascaded → big (bound) | 85.7% | 59.0% | 1.37 | 59.1% |
-| Oracle (perfect routing) | 100.0% | 45.5% | 1.05 | 45.6% |
+| Strategy | Accuracy | Gemini share | $ / 1k queries | vs always Gemini | v0: acc. / share / $ / vs always |
+|---|---|---|---|---|---|
+| Always Gemini 3.8 Flash | 45.5% | 100.0% | 2.31 | 100.0% | same |
+| Always Gemma 4 E4B | 54.5% | 0.0% | 0.00 | 0.0% | same |
+| Word-count rule (≤8 words → small) | 89.7% | 46.8% | 1.08 | 46.9% | same |
+| Router decisions only (classifier paid, ignored) | 93.2% | 49.5% | 1.15 | 49.6% | 92.6% / 49.5% / 1.15 / 49.6% |
+| Router, cascaded → big (bound) | 87.0% | 58.3% | 1.35 | 58.4% | 85.7% / 59.0% / 1.37 / 59.1% |
+| **Full cascade (router → Gemma verdicts)** | **95.8%** | **49.1%** | **1.14** | **49.2%** | 94.7% / 49.8% / 1.15 / 49.9% |
+| Oracle (perfect routing) | 100.0% | 45.5% | 1.05 | 45.6% | same |
 
-The ordering and gaps are unchanged; the router still costs ~2.7 points more
-than the word-count rule. These rows say nothing about answer quality: the
+v1 and v0 send exactly the same number of queries (495) to Gemini on their own
+decisions, so the headline 49.6% (about $1.15 per 1,000 queries) is the same for
+both; the full v1 cascade is slightly cheaper (49.2%, about $1.14). The ordering
+and gaps are unchanged; the router costs 2.3–2.7 points more than the
+word-count rule. These rows say nothing about answer quality: the
 accuracy column is agreement with the hand-written Eval-1000 labels, and
 whether Gemma 4 E4B answers the "small" queries as well as GPT-4o-mini did is
 untested.
@@ -163,23 +189,26 @@ the orchestrator's confidence rule, and also runs the classifier alone on all
 
 - On the 147 deferred queries the classifier scores **91.8%**, against 77.6%
   for the ML router's guess. That moves the cascade from 92.6% to 94.7%.
-- With a real classifier the cascade's interval no longer overlaps the
-  word-count rule's: +5.0 points, not +2.9. The fallback layer carries the
-  gain; the ML router alone remains within reach of the one-line rule.
+- Paired against the word-count rule on the same queries, the cascade fixes 70
+  of its errors and introduces 20 (+5.0 points, exact McNemar p = 1.1e-7),
+  against 54 / 25 (+2.9, p = 0.0015) for the ML router alone. The fallback
+  layer carries most of the gain; the router alone is better than the rule,
+  but only by a small margin.
 - The classifier alone is close (93.8%) but costs ~0.93 s of local inference on
   every query (median; p95 1.0 s), against ~0 ms for the ML router. The
   cascade pays that only on 14.7% of traffic.
 - Zero unparseable replies in 1,147 calls; the low-confidence upgrade rule
   fired once in the cascade and 7 times in the classifier-only run.
-- The large-model rate (49.8%) matches the offline estimate, so §7a's cost
-  figure (~49.6% of always-Gemini) holds.
+- The large-model rate (49.8%) matches the offline estimate, so the cost
+  stays near half of always-Gemini (§7a: 49.9% for this v0 cascade).
 
 A second full run reproduced both accuracies exactly (94.7%, 93.8%); the
 classifier-only large-model rate moved 48.3% → 48.5%, and the committed
 `router/live_cascade_results.json` is from that second run.
 
 Caveats: temperature 0.1, so expect small run-to-run variation;
-the CIs are binomial bootstrap on the accuracy, not paired tests; and the
+the CIs are bootstrap intervals on each accuracy separately; the comparisons
+between systems are the paired tests in `router/paired_tests_results.md`; and the
 benchmark is still the length-confounded one from §4 — an LLM classifier can
 read length too. This is routing accuracy, not answer quality.
 
@@ -264,7 +293,12 @@ Area under the curve (mean accuracy over 0–100% deferral): v1 0.947, v0
   **96.9% while deferring only 3.7%**. Better uncertainty estimates would gain
   more than a better classifier.
 - This is a diagnostic on the test set. The threshold stays at 0.65; picking
-  it from this curve would tune on Eval-1000.
+  it from this curve would tune on Eval-1000. 0.65 itself was not tuned on
+  Eval-1000: it entered `config.py` (commit 25bab4f) before either eval set
+  existed. Nested 10-fold CV inside Eval-1000 (tune on nine folds, score on
+  the tenth) gives v1 96.0% vs 95.8% shipped (2 fixes / 0 breaks) and v0
+  95.4% vs 94.7% (11 / 4, p = 0.12): tuning on test would buy little
+  (`router/threshold_selection_results.md`).
 
 ## 11. JEV vs Gemma vs the ML router
 

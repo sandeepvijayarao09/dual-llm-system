@@ -25,7 +25,7 @@ pair.
 ![scikit-learn](https://img.shields.io/badge/scikit--learn-1.8-F7931E?style=flat-square&logo=scikit-learn&logoColor=white)
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow?style=flat-square)](LICENSE)
 
-![Routing accuracy on Eval-1000: full router 92.6%, one-line word-count rule 89.7%, with overlapping intervals](docs/router_vs_baselines.svg)
+![Routing accuracy on Eval-1000: full router 92.6%, one-line word-count rule 89.7%; paired on the same queries the router fixes 54 of the rule's errors and makes 25 new ones (exact McNemar p = 0.0015)](docs/router_vs_baselines.svg)
 
 Built at Northeastern University as a course project with **Zichen Qi** and
 **Yalin Sun**; their original report is in [`paper/archive/`](paper/archive/).
@@ -47,20 +47,21 @@ when the query needs it.
 
 All from the committed model on Eval-1000 (1,000 author-labelled queries, 23
 categories). Reproduce with `python -m router.eval_1000` and
-`python -m router.ablation`; the live cascade row needs Ollama:
+`python -m router.ablation`; comparisons between systems are paired tests
+(`python -m router.paired_tests`); the live cascade row needs Ollama:
 `python -m router.live_cascade_eval --all`.
 
 | Metric | Value | Read it as |
 |---|---|---|
 | ML router accuracy | **92.6%** (95% CI 90.9–94.2) | small vs big, against the labels |
-| One-line baseline: `len(query.split()) <= 8` → small | **89.7%** (95% CI 87.9–91.5) | only 2.9 points behind; intervals overlap |
+| One-line baseline: ≤ 8 words (`\w+` tokens) → small | **89.7%** (95% CI 87.9–91.5) | 2.9 points behind the router. Paired on the same 1,000 queries the router fixes 54 of the rule's errors and makes 25 new ones (exact McNemar p = 0.0015): a small but significant gain. The threshold 8 is also what the seed + dev data pick without the test set; see FINDINGS.md §3 |
 | Full cascade with a real classifier (Gemma 4 E4B) | **94.7%** (95% CI 93.2–96.0) | the fallback lifts the 147 deferred queries from 77.6% to 91.8%; see FINDINGS.md §8 |
-| Full cascade with router v1 (default) | **95.8%** (95% CI 94.6–97.0) | v1 is distilled from the Gemma classifier; vs v0: fixes 12 errors, adds 1 (p = 0.003); see FINDINGS.md §9 |
+| Full cascade with router v1 (default) | **95.8%** (95% CI 94.6–97.0) | v1 is distilled from the Gemma classifier; vs v0: fixes 12 errors, adds 1 (p = 0.003); vs the word-count rule: 82 / 21 (p ≈ 1e-9; `router/paired_tests_results.md`); see FINDINGS.md §9 |
 | Best threshold, if you could tune on the test set | **96.0%** at ~12% deferred | the shipped 0.65 gives 95.8%; an oracle deferring 3.7% would reach 96.9% — see the deferral curve, FINDINGS.md §10 |
 | JEV 1.14 (OpenRouter) as the router instead | **91.5%** | the ML router v1 gets 93.2% at 0.4 ms vs JEV's 171 ms; as the cascade's fallback JEV ties Gemma (95.9% vs 95.8%); see FINDINGS.md §11 |
 | Queries the ML router decides alone | **85.3%** | the other 14.7% also get one small-model classifier call |
 | Queries sent to the large model | **49.5%** | this drives serving cost; the labels say 45.5% need it |
-| Estimated cost vs always-Gemini | **49.6%** | about $1.15 per 1,000 queries; word-count rule 46.9%, perfect routing 45.6%; see FINDINGS.md §7 |
+| Estimated cost vs always-Gemini | **49.6%** | about $1.15 per 1,000 queries, pricing router v1's own decisions (v0 gives the same); the full v1 cascade with Gemma's verdicts is 49.2% (~$1.14); word-count rule 46.9%, perfect routing 45.6%. Estimates, not measured; see FINDINGS.md §7a |
 | Seed training set | **239** examples | |
 
 **What the ablation found** ([FINDINGS.md](FINDINGS.md)):
@@ -245,6 +246,8 @@ Run the evaluation yourself:
 python -m router.eval_500   # 500 labeled cases
 python -m router.eval_1000  # 1000 labeled cases (with before/after table)
 python -m router.ablation   # controlled ablation + baselines -> router/ablation_results.json
+python -m router.paired_tests         # paired McNemar tests -> router/paired_tests_results.{json,md}
+python -m router.threshold_selection  # thresholds chosen without Eval-1000 -> router/threshold_selection_results.{json,md}
 python -m router.plot_ablation  # redraw docs/router_vs_baselines.svg
 ```
 
