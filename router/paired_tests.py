@@ -111,6 +111,7 @@ def run() -> dict:
     with open(VERDICTS_PATH, encoding="utf-8") as f:
         verdicts = {r["query"]: r["final"] for r in map(json.loads, f)}
     ok = correctness(cases, verdicts)
+    misleads = [not c for c in ok["word-count rule"]]   # queries where length alone misleads
     rows = [{"a": a, "b": b, **paired(ok[a], ok[b])} for a, b in COMPARISONS]
     for r, p in zip(rows, holm([r["p_exact_mcnemar"] for r in rows])):
         r["p_holm"] = p
@@ -119,6 +120,9 @@ def run() -> dict:
             "word_rule": f"<= {WORD_RULE_MAX} \\w+ tokens -> small",
             "verdicts": "data/classifier_verdicts_1000.jsonl",
             "accuracy": {k: sum(v) / len(v) for k, v in ok.items()},
+            "n_length_misleads": sum(misleads),
+            "accuracy_where_length_misleads": {
+                k: sum(c for c, m in zip(v, misleads) if m) / sum(misleads) for k, v in ok.items()},
             "comparisons": rows}
 
 
@@ -144,6 +148,9 @@ def to_markdown(res: dict) -> str:
         lines.append(f"| {r['a']} | {r['b']} | {r['accuracy_a']:.1%} | {r['accuracy_b']:.1%} "
                      f"| {r['delta_pp']:+.1f} | {r['fixes']} | {r['breaks']} "
                      f"| {fmt_p(r['p_exact_mcnemar'])} | {fmt_p(r['p_holm'])} |")
+    lines += ["", f"Accuracy on the {res['n_length_misleads']} queries where the word-count rule "
+              "is wrong (length misleads):", ""]
+    lines += [f"- {k}: {v:.1%}" for k, v in res["accuracy_where_length_misleads"].items()]
     return "\n".join(lines) + "\n"
 
 

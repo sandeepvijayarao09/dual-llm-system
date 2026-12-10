@@ -12,6 +12,15 @@
     "router v1 alone": 0.932,
     "cascade v1 -> Gemma": 0.958
   },
+  "n_length_misleads": 103,
+  "accuracy_where_length_misleads": {
+    "word-count rule": 0.0,
+    "Gemma alone": 0.8058252427184466,
+    "router v0 alone": 0.5242718446601942,
+    "cascade v0 -> Gemma": 0.6796116504854369,
+    "router v1 alone": 0.6990291262135923,
+    "cascade v1 -> Gemma": 0.7961165048543689
+  },
   "comparisons": [
     {
       "a": "router v0 alone",

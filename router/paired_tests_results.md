@@ -17,3 +17,12 @@ and B right. Holm-adjusted over the 8 comparisons. Cascades use the cached Gemma
 | router v1 alone | router v0 alone | 93.2% | 92.6% | +0.6 | 19 | 13 | 0.38 | 0.38 |
 | cascade v1 -> Gemma | cascade v0 -> Gemma | 95.8% | 94.7% | +1.1 | 12 | 1 | 0.0034 | 0.0068 |
 | cascade v1 -> Gemma | Gemma alone | 95.8% | 93.8% | +2.0 | 25 | 5 | 3.2e-04 | 0.0019 |
+
+Accuracy on the 103 queries where the word-count rule is wrong (length misleads):
+
+- word-count rule: 0.0%
+- Gemma alone: 80.6%
+- router v0 alone: 52.4%
+- cascade v0 -> Gemma: 68.0%
+- router v1 alone: 69.9%
+- cascade v1 -> Gemma: 79.6%

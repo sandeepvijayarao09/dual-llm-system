@@ -194,6 +194,9 @@ the orchestrator's confidence rule, and also runs the classifier alone on all
   against 54 / 25 (+2.9, p = 0.0015) for the ML router alone. The fallback
   layer carries most of the gain; the router alone is better than the rule,
   but only by a small margin.
+- On the 103 queries where length misleads (§4), the classifier alone scores
+  80.6%, against 52.4% for the ML router and 68.0% for the cascade
+  (`router/paired_tests_results.md`): it reads more than length.
 - The classifier alone is close (93.8%) but costs ~0.93 s of local inference on
   every query (median; p95 1.0 s), against ~0 ms for the ML router. The
   cascade pays that only on 14.7% of traffic.
