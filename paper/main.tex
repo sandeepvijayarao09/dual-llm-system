@@ -35,6 +35,9 @@
 \title{Three-Layer Cascaded Routing for Cost-Efficient\\
 and Personalized Large Language Model Serving}
 
+% TODO(authorship): the router, benchmark and seed data evaluated here come from a
+% joint course project with Zichen Qi and Yalin Sun (paper/archive/). Settle with them
+% whether they are co-authors or acknowledged before any submission or posting.
 \author{%
   Sandeep Vijayarao \\
   Khoury College of Computer Sciences \\
@@ -56,7 +59,7 @@ serving architecture that routes each query through a three-layer decision
 cascade: (1) a word-count pre-flight check, (2) a zero-latency ML router
 built on TF-IDF with 16 hand-crafted feature tags and logistic regression,
 and (3) a LLM-based fallback classifier invoked only when the ML router
-is uncertain. Evaluated on 1,491 author-labelled queries spanning
+is uncertain. Evaluated on 1,000 author-labelled queries (Eval-1000) spanning
 23 intent categories, the ML router alone handles \textbf{85.3\%} of
 queries with \textbf{92.6\%} routing accuracy, cutting the fraction that
 require an LLM routing call from 38.2\% to 14.7\% under a controlled ablation.
@@ -122,8 +125,8 @@ rather than tens of thousands of preference judgements.
           closing the improvement loop without human annotation.
 \end{enumerate}
 
-\system{} is evaluated on a 1,491-case synthetic benchmark spanning 23
-intent categories, achieving 92.6\% routing accuracy with a 14.7\% LLM
+\system{} is evaluated on a 1,000-query synthetic benchmark (Eval-1000) spanning
+23 intent categories, achieving 92.6\% routing accuracy with a 14.7\% LLM
 cascade rate. Under a controlled ablation---training set, hyperparameters and
 eval set held fixed---tag augmentation is worth $+7.1$ pp accuracy and
 $-23.5$ pp cascade rate. We also report what these headline numbers conceal:
@@ -489,11 +492,18 @@ We evaluate the ML router in isolation (no API calls) on two synthetic
 benchmark sets:
 \begin{itemize}
     \item \textbf{Eval-500}: 500 queries across 19 intent categories,
-          used to establish the baseline and diagnose per-category weaknesses.
-    \item \textbf{Eval-1000}: 1,000 queries across 23 categories (disjoint from
-          Eval-500 with \emph{conversational}, \emph{debug\_simple},
-          \emph{ethical\_philosophical}, and \emph{comparison\_technical}).
+          used only for the earlier v0 row of Table~\ref{tab:overall}; 56 of its
+          queries also appear in the training set, so that row is partly on
+          seen data.
+    \item \textbf{Eval-1000}: 1,000 queries across 23 categories, adding
+          \emph{conversational}, \emph{debug\_simple},
+          \emph{ethical\_philosophical}, and \emph{comparison\_technical}.
+          It is a separate set, not an extension of Eval-500: the two share
+          only 7 queries, and Eval-1000 shares 6 with the training set
+          (removing them leaves accuracy at 92.6\%).
 \end{itemize}
+Every result except that one v0 row is on Eval-1000 ($n = 1{,}000$). The two
+sets together contain 1,491 distinct queries.
 All queries were authored and labelled by the sole author. Labels reflect
 the intended target model: \texttt{small} for queries answerable accurately
 by \smallmdl{}, \texttt{big} for queries requiring \largemdl{}. Labels were
@@ -631,8 +641,15 @@ Word-count logistic regression      & 86.1\% & --             & --    & 55.0\%  
 \end{table}
 
 The headline finding is sobering: a one-line word-count rule attains 89.7\%,
-within 2.9 pp of the full router, and their confidence intervals overlap.
-\system{} beats it, but by far less than the raw accuracy figure suggests.
+within 2.9 pp of the full router. The two bootstrap intervals overlap, but both
+systems are scored on the same queries, so we compare them with a paired exact
+McNemar test: the router is right on 54 queries the rule gets wrong and wrong
+on 25 it gets right ($p = 0.0015$). \system{} beats the rule significantly, but
+by far less than the raw accuracy figure suggests. The rule's threshold (at
+most 8 word tokens) was the best of 3--24 on Eval-1000 itself; choosing it
+instead on the 239 training examples plus a 438-query development set drawn
+from Eval-500 (or by 10-fold cross-validation over them) also gives 8, so the
+89.7\% baseline is not an artefact of tuning on the test set.
 
 \subsection{Ablation: What Do the Tags Contribute?}
 \label{sec:ablation}
@@ -731,7 +748,8 @@ behaviour. A future version using open-weight models (e.g., Llama-3,
 Mistral) would remove this dependency.
 
 \paragraph{Synthetic evaluation data.}
-The 1,491-case benchmark was authored and labelled by a single annotator.
+The benchmark (Eval-1000, plus the 500-query Eval-500 used for one earlier
+row) was authored and labelled by a single annotator.
 While category coverage is broad, it may not reflect the distribution of
 real-world user queries. Real-traffic evaluation (enabled by the
 classification logger) is ongoing but not yet reported.
@@ -788,7 +806,10 @@ than a fixed property of the seed training set.
 The system shows that a logistic regression over 239 examples is enough to
 route competitively on this benchmark---but our own baselines temper that
 claim: a one-line word-count rule reaches 89.7\%, within 2.9 pp of the full
-router and with overlapping confidence intervals. We therefore present
+router; the router's advantage is statistically significant in a paired test
+(54 vs.\ 25 discordant queries, $p = 0.0015$) but small, and on the 103
+queries where length misleads the rule the router is at chance (52.4\%). We
+therefore present
 \system{} as a deployable engineering baseline and a cautionary methodological
 result, not as evidence that learned semantic routing beats trivial heuristics.
 Establishing the latter requires a length-stratified benchmark, which we
